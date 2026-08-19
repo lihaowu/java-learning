@@ -1,4 +1,4 @@
-package com.leopold.javalearning.springboot.service.impl;
+package com.github.lihaowu.service.impl;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.AuthorityUtils;

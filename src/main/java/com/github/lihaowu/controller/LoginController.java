@@ -1,4 +1,4 @@
-package com.leopold.javalearning.springboot.controller;
+package com.github.lihaowu.controller;
 
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
