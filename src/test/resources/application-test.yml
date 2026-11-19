@@ -1,0 +1,7 @@
+# 测试环境专用配置：避免测试依赖外部中间件（Kafka/Redis 指向 192.168.1.10）。
+# 注意：数据源仍指向本地 PostgreSQL（当前仅有此环境），
+# 后续 M8 阶段再切换为 Testcontainers / H2 做完全隔离。
+spring:
+  kafka:
+    listener:
+      auto-startup: false   # 不启动消费者监听器，避免连接外部 Kafka 拖慢或阻塞测试

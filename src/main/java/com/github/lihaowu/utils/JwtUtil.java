@@ -1,55 +1,70 @@
 package com.github.lihaowu.utils;
 
+import com.github.lihaowu.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Date;
+import java.util.UUID;
 
+/**
+ * JWT 工具：签发 access/refresh 双令牌，并解析校验。
+ * <p>Claims 约定：sub=用户名、jti=唯一标识（用于登出黑名单）、type=access|refresh。</p>
+ */
+@Component
 public class JwtUtil {
 
-    // 密钥：请妥善保管，不要泄露；HS256 要求密钥长度至少 32 字节
-    private static final String SECRET_KEY = "your_secret_key_your_secret_key_1234567890";
+    public static final String CLAIM_TYPE = "type";
+    public static final String TYPE_ACCESS = "access";
+    public static final String TYPE_REFRESH = "refresh";
 
-    // 由固定密钥字符串生成签名密钥（保证每次生成/校验使用同一个密钥）
-    private static SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8));
+    private final SecretKey signingKey;
+    private final long accessTokenTtlMillis;
+    private final long refreshTokenTtlMillis;
+
+    public JwtUtil(JwtProperties properties) {
+        this.signingKey = Keys.hmacShaKeyFor(properties.getSecret().getBytes(StandardCharsets.UTF_8));
+        this.accessTokenTtlMillis = Duration.ofMinutes(properties.getAccessTokenExpireMinutes()).toMillis();
+        this.refreshTokenTtlMillis = Duration.ofDays(properties.getRefreshTokenExpireDays()).toMillis();
     }
 
-    // 生成 Token
-    public static String generateToken(String username, long expirationTime) {
+    public String generateAccessToken(String username) {
+        return generate(username, TYPE_ACCESS, accessTokenTtlMillis);
+    }
+
+    public String generateRefreshToken(String username) {
+        return generate(username, TYPE_REFRESH, refreshTokenTtlMillis);
+    }
+
+    private String generate(String username, String type, long ttlMillis) {
+        Date now = new Date();
         return Jwts.builder()
-                .subject(username)                                                      // 主题：用户名
-                .issuedAt(new Date())                                                   // 签发时间
-                .expiration(new Date(System.currentTimeMillis() + expirationTime))      // 过期时间
-                .signWith(getSigningKey(), Jwts.SIG.HS256)                              // 签名算法：HS256
+                .subject(username)
+                .id(UUID.randomUUID().toString())
+                .claim(CLAIM_TYPE, type)
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlMillis))
+                .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
     }
 
-    // 验证 Token 并解析
-    public static Claims validateToken(String token) {
+    /**
+     * 解析并校验签名/过期时间，失败抛出 JwtException。
+     */
+    public Claims parse(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())  // 设置验签密钥
+                .verifyWith(signingKey)
                 .build()
-                .parseSignedClaims(token)     // 解析 Token
-                .getPayload();                // 获取载荷部分
+                .parseSignedClaims(token)
+                .getPayload();
     }
 
-    // 检查 Token 是否有效
-    public static boolean isTokenValid(String token) {
-        try {
-            Claims claims = validateToken(token);
-            return claims.getExpiration().after(new Date()); // 检查是否过期
-        } catch (Exception e) {
-            return false; // 解析失败或过期，则无效
-        }
-    }
-
-    // 从 Token 中提取用户名
-    public static String getUsernameFromToken(String token) {
-        Claims claims = validateToken(token);
-        return claims.getSubject(); // 获取主题（用户名）
+    public long getAccessTokenTtlSeconds() {
+        return accessTokenTtlMillis / 1000;
     }
 }

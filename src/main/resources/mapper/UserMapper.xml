@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.github.lihaowu.mapper.UserMapper">
+<mapper namespace="com.github.lihaowu.dao.UserDao">
 
     <select id="selectByUsername" resultType="com.github.lihaowu.model.User">
-        SELECT id, username, password, email, create_time
+        SELECT id,
+               username,
+               password_hash AS password,
+               email,
+               enabled,
+               version,
+               deleted,
+               create_time,
+               update_time
         FROM sys_user
         WHERE username = #{username}
+    </select>
+
+    <select id="selectRoleCodesByUsername" resultType="java.lang.String">
+        SELECT r.code
+        FROM sys_role r
+                 JOIN sys_user_role ur ON ur.role_id = r.id
+                 JOIN sys_user u ON u.id = ur.user_id
+        WHERE u.username = #{username}
     </select>
 
 </mapper>

@@ -1,0 +1,22 @@
+# 开发环境（默认激活）
+# 本机运行 PostgreSQL/MySQL；Redis/Kafka/ES/Hadoop 在 VMware Rocky Linux 中，
+# 把虚拟机 IP 填入 application.yml 的 REDIS_HOST / KAFKA_BOOTSTRAP_SERVERS 默认值，或通过环境变量覆盖。
+logging:
+  level:
+    com.github.lihaowu: debug
+    org.springframework.kafka: warn
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+# 开发环境的邮件是占位配置（smtp.example.com）、Redis 在未启动的 VM 上，
+# 关闭这两项健康检查避免 /actuator/health 误报 DOWN
+management:
+  health:
+    mail:
+      enabled: false
+    redis:
+      enabled: false

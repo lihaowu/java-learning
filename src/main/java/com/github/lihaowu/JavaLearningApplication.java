@@ -8,7 +8,7 @@ import org.springframework.kafka.annotation.EnableKafka;
 
 @SpringBootApplication
 @ServletComponentScan
-@MapperScan("com.github.lihaowu.mapper")
+@MapperScan("com.github.lihaowu.dao")
 @EnableKafka
 public class JavaLearningApplication {
 

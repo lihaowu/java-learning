@@ -5,12 +5,21 @@ spring:
   application:
     name: java-learning
 
+  # 默认激活 dev；生产用 SPRING_PROFILES_ACTIVE=prod 覆盖
+  profiles:
+    default: dev
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # 单数据源：PostgreSQL（Hikari 连接池由 Spring Boot 自动配置）
   datasource:
-    postgres:
-      jdbc-url: jdbc:postgresql://localhost:5432/postgres
-      username: postgres
-      password: 123456
-      driver-class-name: org.postgresql.Driver
+    url: "${PG_URL:jdbc:postgresql://localhost:5432/postgres}"
+    username: ${PG_USERNAME:postgres}
+    password: ${PG_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+    hikari:
       minimum-idle: 5
       maximum-pool-size: 15
       auto-commit: true
@@ -19,17 +28,12 @@ spring:
       max-lifetime: 1800000
       connection-timeout: 300
       connection-test-query: SELECT 1
-    mysql:
-      jdbc-url: jdbc:mysql://localhost:3306/java_learning?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-      username: root
-      password: 123456
-      driver-class-name: com.mysql.cj.jdbc.Driver
 
   mail:
-    host: smtp.example.com
-    port: 465
-    username: your-mail@example.com
-    password: your-password
+    host: ${MAIL_HOST:smtp.example.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:your-mail@example.com}
+    password: ${MAIL_PASSWORD:your-password}
     default-encoding: UTF-8
     properties:
       mail:
@@ -40,8 +44,11 @@ spring:
 
   data:
     redis:
-      host: 192.168.1.10
-      password: 123456
+      # TODO M0: 改成 VMware 中 Rocky Linux 虚拟机的 IP
+      host: ${REDIS_HOST:192.168.10.10}
+      password: ${REDIS_PASSWORD:123456}
+      connect-timeout: 2s
+      timeout: 2s
       lettuce:
         pool:
           max-active: 8
@@ -50,7 +57,8 @@ spring:
           min-idle: 0
 
   kafka:
-    bootstrap-servers: 192.168.1.10:9092
+    # TODO M0: 改成 VMware 虚拟机 IP；若 Kafka 在 VM 的 Docker 中，需配置 advertised.listeners
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:192.168.10.10:9092}
     client-id: kafka-producer
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -84,3 +92,13 @@ management:
     web:
       exposure:
         include: "*"
+
+# JWT 配置（HS256，secret 至少 32 字节；生产必须用 JWT_SECRET 环境变量覆盖）
+app:
+  jwt:
+    secret: ${JWT_SECRET:your_secret_key_your_secret_key_1234567890}
+    access-token-expire-minutes: ${JWT_ACCESS_EXPIRE_MINUTES:30}
+    refresh-token-expire-days: ${JWT_REFRESH_EXPIRE_DAYS:7}
+  auth:
+    # 用户认证信息的 Redis 缓存 TTL（秒）：短 TTL 保证角色/禁用状态变更最多延迟该时长生效
+    user-cache-ttl-seconds: ${USER_CACHE_TTL_SECONDS:60}

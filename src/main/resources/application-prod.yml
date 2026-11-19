@@ -1,0 +1,28 @@
+# 生产环境：敏感配置全部通过环境变量注入，不落仓库
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    shutdown:
+      enabled: false
+
+server:
+  error:
+    include-stacktrace: never
+
+logging:
+  level:
+    root: warn
+
+# 生产环境必须通过环境变量提供密钥（不设默认值，缺失时启动失败，避免误用示例密钥）
+app:
+  jwt:
+    secret: ${JWT_SECRET}
