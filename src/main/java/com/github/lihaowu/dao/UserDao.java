@@ -13,4 +13,6 @@ public interface UserDao extends BaseMapper<User> {
     User selectByUsername(@Param("username") String username);
 
     List<String> selectRoleCodesByUsername(@Param("username") String username);
+
+    List<String> selectPermissionCodesByUsername(@Param("username") String username);
 }

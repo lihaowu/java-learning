@@ -3,6 +3,7 @@ package com.github.lihaowu.service.impl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.lihaowu.dao.UserDao;
 import com.github.lihaowu.model.User;
+import com.github.lihaowu.security.LoginUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,30 +53,37 @@ class UserDetailsServiceImplTest {
     @Test
     void secondLoadUsesRedisCacheInsteadOfDatabase() throws Exception {
         User user = new User();
+        user.setId(1L);
         user.setUsername("demo");
         user.setPassword("$2a$10$hash");
+        user.setEmail("demo@example.com");
         user.setEnabled(true);
         when(userDao.selectByUsername("demo")).thenReturn(user);
         when(userDao.selectRoleCodesByUsername("demo")).thenReturn(List.of("ROLE_USER"));
+        when(userDao.selectPermissionCodesByUsername("demo")).thenReturn(List.of("user:info", "user:query"));
 
         // 第一次：缓存未命中 -> 查库，并写入缓存
         UserDetails first = service.loadUserByUsername("demo");
-        assertThat(first.getUsername()).isEqualTo("demo");
+        assertThat(first).isInstanceOf(LoginUser.class);
+        assertThat(((LoginUser) first).getUser().getUsername()).isEqualTo("demo");
 
         ArgumentCaptor<String> jsonCaptor = ArgumentCaptor.forClass(String.class);
         verify(valueOps).set(eq("auth:user:demo"), jsonCaptor.capture(), any(Duration.class));
         String cachedJson = jsonCaptor.getValue();
 
-        // 第二次：缓存命中 -> 不再查库
+        // 第二次：缓存命中 -> 不再查库，缓存里的用户信息可还原
         when(valueOps.get("auth:user:demo")).thenReturn(cachedJson);
         UserDetails second = service.loadUserByUsername("demo");
 
+        assertThat(second).isInstanceOf(LoginUser.class);
+        assertThat(((LoginUser) second).getUser().getEmail()).isEqualTo("demo@example.com");
         assertThat(second.getUsername()).isEqualTo("demo");
         assertThat(second.getAuthorities())
                 .extracting("authority")
-                .containsExactly("ROLE_USER");
+                .containsExactlyInAnyOrder("ROLE_USER", "user:info", "user:query");
         verify(userDao, times(1)).selectByUsername("demo");
         verify(userDao, times(1)).selectRoleCodesByUsername("demo");
+        verify(userDao, times(1)).selectPermissionCodesByUsername("demo");
     }
 
     @Test
@@ -87,6 +95,7 @@ class UserDetailsServiceImplTest {
         when(valueOps.get("auth:user:demo")).thenThrow(new RedisConnectionFailureException("down"));
         when(userDao.selectByUsername("demo")).thenReturn(user);
         when(userDao.selectRoleCodesByUsername("demo")).thenReturn(List.of("ROLE_USER"));
+        when(userDao.selectPermissionCodesByUsername("demo")).thenReturn(List.of("user:info"));
 
         UserDetails details = service.loadUserByUsername("demo");
 

@@ -4,11 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.lihaowu.dao.UserDao;
 import com.github.lihaowu.dto.CachedUser;
 import com.github.lihaowu.model.User;
+import com.github.lihaowu.security.LoginUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -16,15 +15,18 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 从数据库加载用户：BCrypt 密码校验由 DaoAuthenticationProvider 完成，权限来自 sys_role.code。
+ * 从数据库加载用户：BCrypt 密码校验由 DaoAuthenticationProvider 完成。
+ * <p>权限（authorities）由两部分组成：角色码（sys_role.code，形如 ROLE_ADMIN）与
+ * 权限码（sys_permission.code，形如 user:list），前者供 hasRole 使用，后者供 hasAuthority 使用。</p>
  * <p>JWT 过滤器每个请求都会调用本方法，因此这里加了一层 Redis 短 TTL 缓存
  * （key = auth:user:{username}）：命中时不再查库；Redis 不可用时降级为直接查库，
  * 并做 30 秒退避，避免每次请求都等待连接超时。</p>
- * <p>注意：缓存了 BCrypt 哈希（非明文）；角色/禁用状态变更最多延迟 TTL 生效，
- * 用户或角色更新后应调用 {@link #evict(String)} 主动失效。</p>
+ * <p>注意：缓存了 BCrypt 哈希（非明文）；角色/权限/禁用状态变更最多延迟 TTL 生效，
+ * 用户、角色或权限更新后应调用 {@link #evict(String)} 主动失效。</p>
  */
 @Slf4j
 @Service
@@ -62,11 +64,11 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 throw new UsernameNotFoundException("用户名或密码错误");
             }
             List<String> roleCodes = userDao.selectRoleCodesByUsername(username);
-            cached = new CachedUser(user.getUsername(), user.getPassword(),
-                    Boolean.TRUE.equals(user.getEnabled()), roleCodes);
+            List<String> permissionCodes = userDao.selectPermissionCodesByUsername(username);
+            cached = CachedUser.from(user, roleCodes, permissionCodes);
             putToCache(username, cached);
         }
-        return toUserDetails(cached);
+        return new LoginUser(cached.toUser(), combineAuthorities(cached));
     }
 
     /**
@@ -83,16 +85,16 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         }
     }
 
-    private UserDetails toUserDetails(CachedUser cached) {
-        List<GrantedAuthority> authorities = cached.roleCodes().stream()
-                .<GrantedAuthority>map(SimpleGrantedAuthority::new)
-                .toList();
-        return org.springframework.security.core.userdetails.User.builder()
-                .username(cached.username())
-                .password(cached.password())
-                .authorities(authorities)
-                .disabled(!cached.enabled())
-                .build();
+    /**
+     * 角色码 + 权限码合并为 authorities 列表；缓存反序列化的旧数据可能为 null，这里做兜底。
+     */
+    private List<String> combineAuthorities(CachedUser cached) {
+        List<String> roles = cached.roleCodes() == null ? List.of() : cached.roleCodes();
+        List<String> permissions = cached.permissionCodes() == null ? List.of() : cached.permissionCodes();
+        List<String> authorities = new ArrayList<>(roles.size() + permissions.size());
+        authorities.addAll(roles);
+        authorities.addAll(permissions);
+        return authorities;
     }
 
     private CachedUser getFromCache(String username) {

@@ -24,27 +24,35 @@ public class UserController {
         this.userService = userService;
     }
 
-    @Operation(summary = "当前登录用户", description = "返回 SecurityContext 中的用户名")
+    /** 默认权限校验（hasAuthority） */
+    @Operation(summary = "当前登录用户", description = "默认权限校验：@PreAuthorize(\"hasAuthority('user:info')\")")
     @GetMapping("/info")
+    @PreAuthorize("hasAuthority('user:info')")
     public ResponseResult<String> info() {
         return ResponseResult.success(userService.currentUsername());
     }
 
-    @Operation(summary = "用户列表")
+    /** 默认权限校验（hasAuthority） */
+    @Operation(summary = "用户列表", description = "默认权限校验：@PreAuthorize(\"hasAuthority('user:list')\")")
     @GetMapping("/list")
+    @PreAuthorize("hasAuthority('user:list')")
     public ResponseResult<List<User>> list() {
         return ResponseResult.success(userService.list());
     }
 
-    @Operation(summary = "按用户名查询")
+    /** 自定义权限校验（@ss.hasPermi）+ 默认角色校验（hasRole） */
+    @Operation(summary = "按用户名查询",
+            description = "自定义权限校验：@PreAuthorize(\"@ss.hasPermi('user:query') and (hasRole('ADMIN') or #username == authentication.name)\")")
     @GetMapping("/byUsername")
+    @PreAuthorize("@ss.hasPermi('user:query') and (hasRole('ADMIN') or #username == authentication.name)")
     public ResponseResult<User> byUsername(@RequestParam String username) {
         return ResponseResult.success(userService.getByUsername(username));
     }
 
-    @Operation(summary = "管理员专属接口", description = "需要 ROLE_ADMIN，用于演示方法级鉴权")
+    /** 自定义权限校验（@ss.hasPermi） */
+    @Operation(summary = "管理员专属接口", description = "自定义权限校验：@PreAuthorize(\"@ss.hasPermi('user:vip')\")")
     @GetMapping("/vip")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("@ss.hasPermi('user:vip')")
     public ResponseResult<String> vip() {
         return ResponseResult.success("管理员专属接口");
     }

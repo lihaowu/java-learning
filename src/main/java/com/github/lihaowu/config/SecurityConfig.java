@@ -24,14 +24,23 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /**
  * Spring Security 配置：
- * 1. 表单登录（/login.html -> /login/doLogin）
- * 2. 基于 JWT 的 Bearer Token 认证（JwtAuthenticationFilter）
+ * 1. 无状态会话 + JWT Bearer Token 认证（JwtAuthenticationFilter）
+ * 2. 表单登录（/login.html）
  * 3. shutdown 端点限 ACTUATOR_ADMIN 角色，其余 actuator 端点放行
- * 4. 静态资源、单段路径、/auth/** 放行，其余请求需认证
+ * 4. 静态资源、/auth/**、Swagger 放行，其余请求需认证
+ *
+ * <p>方法级安全注解已全部开启（类上的 {@link EnableMethodSecurity}）：
+ * <ul>
+ *   <li>{@code @PreAuthorize / @PostAuthorize}：SpEL 表达式，如
+ *       {@code @PreAuthorize("hasRole('ADMIN')")}、{@code @PreAuthorize("hasRole('ADMIN') or #username == authentication.name")}</li>
+ *   <li>{@code @Secured("ROLE_ADMIN")}：Spring Security 自带注解（securedEnabled）</li>
+ *   <li>{@code @RolesAllowed("ROLE_ADMIN")}：JSR-250 注解（jsr250Enabled）</li>
+ * </ul>
+ * 注解可写在 Controller 或 Service 方法/接口上。</p>
  */
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity
+@EnableMethodSecurity(prePostEnabled = true, securedEnabled = true, jsr250Enabled = true)
 public class SecurityConfig {
 
     @Bean
